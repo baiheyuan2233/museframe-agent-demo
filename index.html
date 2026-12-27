@@ -1,1145 +1,181 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>MuseFrame Agent — 酒馆 / 互动叙事作品高精度美化与局部精修工作台</title>
-<style>
-  :root {
-    --studio-bg: #0b0e14;
-    --studio-panel: #121722;
-    --studio-border: rgba(255,255,255,0.09);
-    --studio-text: #e6ecf5;
-    --studio-muted: #8b98ad;
-    --studio-accent: #6ee7b7;
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body {
-    font-family: "PingFang SC", "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
-    background: var(--studio-bg);
-    color: var(--studio-text);
-    min-height: 100vh;
-    overflow-x: hidden;
-  }
-
-  /* Studio Top Bar */
-  .studio-topbar {
-    height: 54px;
-    padding: 0 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    background: rgba(14, 18, 28, 0.94);
-    border-bottom: 1px solid var(--studio-border);
-    position: sticky;
-    top: 0;
-    z-index: 40;
-    gap: 12px;
-  }
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    font-weight: 700;
-    letter-spacing: 0.3px;
-    font-size: 14px;
-    white-space: nowrap;
-  }
-  .brand-badge {
-    padding: 2px 8px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    background: rgba(110, 231, 183, 0.14);
-    color: #6ee7b7;
-    border: 1px solid rgba(110, 231, 183, 0.32);
-  }
-  .toolbar-group {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .btn {
-    appearance: none;
-    border: 1px solid var(--studio-border);
-    background: #1a2130;
-    color: var(--studio-text);
-    padding: 6px 11px;
-    border-radius: 7px;
-    font-size: 12px;
-    cursor: pointer;
-    transition: all 0.16s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    white-space: nowrap;
-  }
-  .btn:hover { background: #232d42; border-color: rgba(255,255,255,0.22); }
-  .btn.active { background: #22354a; border-color: #6ee7b7; color: #a7f3d0; }
-  .btn.primary { background: linear-gradient(135deg, #10b981, #0ea5e9); border: none; color: #051319; font-weight: 700; }
-  .btn.warn { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.45); color: #fcd34d; }
-  .btn:disabled { opacity: 0.38; cursor: not-allowed; }
-
-  /* Workspace 3-Column Grid */
-  .workspace {
-    display: grid;
-    grid-template-columns: 330px 1fr 310px;
-    min-height: calc(100vh - 54px);
-  }
-  @media (max-width: 1180px) {
-    .workspace { grid-template-columns: 1fr; }
-  }
-
-  .side-panel {
-    background: var(--studio-panel);
-    border-right: 1px solid var(--studio-border);
-    padding: 14px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    max-height: calc(100vh - 54px);
-    overflow-y: auto;
-  }
-  .side-panel.right {
-    border-right: none;
-    border-left: 1px solid var(--studio-border);
-  }
-  .section-title {
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-    color: var(--studio-muted);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 6px;
-  }
-  .card-box {
-    background: rgba(255,255,255,0.025);
-    border: 1px solid var(--studio-border);
-    border-radius: 10px;
-    padding: 10px;
-  }
-  textarea.json-editor {
-    width: 100%;
-    height: 155px;
-    background: #080b11;
-    color: #a5f3fc;
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 7px;
-    padding: 8px;
-    font-family: "Cascadia Code", Consolas, monospace;
-    font-size: 11px;
-    line-height: 1.45;
-    resize: vertical;
-  }
-  .theme-grid {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-  .theme-card {
-    text-align: left;
-    padding: 9px 10px;
-    border-radius: 8px;
-    border: 1px solid var(--studio-border);
-    background: rgba(255,255,255,0.03);
-    color: var(--studio-text);
-    cursor: pointer;
-    transition: 0.16s;
-  }
-  .theme-card:hover { border-color: rgba(255,255,255,0.25); }
-  .theme-card.active { border-color: #6ee7b7; background: rgba(110, 231, 183, 0.08); }
-  .theme-card strong { display: block; font-size: 12.5px; margin-bottom: 2px; }
-  .theme-card span { font-size: 11px; color: var(--studio-muted); }
-
-  .chip-list {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 5px;
-  }
-  .chip {
-    font-size: 11px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    border: 1px solid rgba(255,255,255,0.12);
-    background: rgba(255,255,255,0.04);
-    color: #d1d9e6;
-    cursor: pointer;
-    transition: 0.14s;
-  }
-  .chip:hover { border-color: #38bdf8; color: #7dd3fc; background: rgba(56,189,248,0.1); }
-  .chip.done { border-color: rgba(110,231,183,0.45); color: #6ee7b7; background: rgba(110,231,183,0.08); }
-
-  .chat-input-row {
-    display: flex;
-    gap: 6px;
-    margin-top: 8px;
-  }
-  .chat-input {
-    flex: 1;
-    background: #080b11;
-    border: 1px solid rgba(255,255,255,0.14);
-    border-radius: 7px;
-    color: #fff;
-    padding: 7px 9px;
-    font-size: 12px;
-  }
-  .patch-log {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    max-height: 250px;
-    overflow-y: auto;
-  }
-  .patch-item {
-    font-size: 11px;
-    padding: 7px 8px;
-    border-radius: 7px;
-    background: rgba(15, 23, 42, 0.8);
-    border-left: 3px solid #38bdf8;
-    line-height: 1.45;
-  }
-  .patch-item code {
-    color: #6ee7b7;
-    font-family: Consolas, monospace;
-    font-size: 10.5px;
-  }
-  .patch-meta {
-    color: var(--studio-muted);
-    font-size: 10px;
-    margin-top: 3px;
-  }
-
-  /* Center Preview Stage */
-  .stage-wrap {
-    background:
-      radial-gradient(circle at 20% 10%, rgba(56,189,248,0.08), transparent 45%),
-      radial-gradient(circle at 80% 90%, rgba(168,85,247,0.08), transparent 45%),
-      #070a10;
-    padding: 18px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: flex-start;
-    overflow-y: auto;
-    max-height: calc(100vh - 54px);
-  }
-  .stage-status-strip {
-    width: 100%;
-    max-width: 860px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 11.5px;
-    color: var(--studio-muted);
-    margin-bottom: 10px;
-    padding: 0 4px;
-    gap: 8px;
-    flex-wrap: wrap;
-  }
-  .viewport-shell {
-    width: 100%;
-    max-width: 860px;
-    transition: width 0.25s ease, border-radius 0.25s ease;
-    position: relative;
-  }
-  .viewport-shell.mobile {
-    width: 390px;
-    max-width: 390px;
-    border: 8px solid #1e2433;
-    border-radius: 34px;
-    overflow: hidden;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.68), 0 0 0 1px rgba(255,255,255,0.12);
-    height: 844px;
-    display: flex;
-    flex-direction: column;
-  }
-  .mobile-notch {
-    display: none;
-    height: 28px;
-    background: #0b0d14;
-    color: #e2e8f0;
-    font-size: 11px;
-    padding: 0 18px;
-    align-items: center;
-    justify-content: space-between;
-    flex-shrink: 0;
-  }
-  .viewport-shell.mobile .mobile-notch { display: flex; }
-
-  /* =========================================================
-     THE GENERATED PLAY UI (3 RADICALLY DISTINCT THEMES)
-     ========================================================= */
-  .play-root {
-    width: 100%;
-    min-height: 670px;
-    border-radius: 16px;
-    overflow: hidden;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    transition: background 0.3s ease;
-  }
-  .viewport-shell.mobile .play-root {
-    border-radius: 0;
-    min-height: 0;
-    flex: 1;
-    overflow-y: auto;
-  }
-
-  /* Patch highlight flash (proves ONLY the targeted region updated!) */
-  @keyframes patchFlash {
-    0% { box-shadow: 0 0 0 2px #38bdf8, 0 0 22px rgba(56,189,248,0.55); }
-    100% { box-shadow: none; }
-  }
-  .just-patched { animation: patchFlash 1.1s ease-out; }
-
-  /* ---------- THEME 1: CYBERPUNK KOWLOON HUD ---------- */
-  .theme-cyber {
-    background:
-      linear-gradient(180deg, rgba(6,13,24,0.92), rgba(11,16,32,0.97)),
-      repeating-linear-gradient(0deg, rgba(0,245,212,0.03) 0px, rgba(0,245,212,0.03) 1px, transparent 1px, transparent 4px);
-    color: #e2f1ff;
-    border: 1px solid rgba(0, 245, 212, 0.35);
-    box-shadow: 0 20px 55px rgba(0,0,0,0.65), inset 0 0 40px rgba(0,245,212,0.05);
-  }
-  .theme-cyber .ui-header {
-    background: linear-gradient(90deg, rgba(0,245,212,0.14), rgba(14,165,233,0.08) 60%, rgba(244,63,94,0.12));
-    border-bottom: 1px solid rgba(0,245,212,0.3);
-  }
-  .theme-cyber .ui-title { color: #5eead4; text-shadow: 0 0 14px rgba(45,212,191,0.45); letter-spacing: 0.8px; }
-  .theme-cyber .ui-pill { background: rgba(0,245,212,0.12); border: 1px solid rgba(0,245,212,0.38); color: #99f6e4; }
-  .theme-cyber .ui-panel {
-    background: rgba(13, 21, 38, 0.78);
-    border: 1px solid rgba(56, 189, 248, 0.22);
-    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
-  }
-  .theme-cyber .bar-track { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.08); }
-  .theme-cyber .dialogue-card {
-    background: linear-gradient(135deg, rgba(15,23,42,0.9), rgba(20,30,52,0.82));
-    border-left: 3px solid #2dd4bf;
-    border-top: 1px solid rgba(45,212,191,0.16);
-    border-right: 1px solid rgba(45,212,191,0.12);
-    border-bottom: 1px solid rgba(45,212,191,0.12);
-  }
-  .theme-cyber .choice-btn {
-    background: rgba(14, 165, 233, 0.1);
-    border: 1px solid rgba(56, 189, 248, 0.36);
-    color: #e0f2fe;
-  }
-  .theme-cyber .choice-btn:hover { background: rgba(45, 212, 191, 0.18); border-color: #2dd4bf; transform: translateX(3px); }
-
-  /* ---------- THEME 2: SONG DYNASTY XIANXIA INK-WASH SCROLL ---------- */
-  .theme-xianxia {
-    background:
-      radial-gradient(ellipse at 85% 15%, rgba(45, 138, 126, 0.18), transparent 50%),
-      radial-gradient(ellipse at 12% 85%, rgba(180, 134, 72, 0.14), transparent 52%),
-      linear-gradient(180deg, #f6f1e4 0%, #ede4cf 100%);
-    color: #2c241b;
-    border: 2px solid #9c7e4c;
-    box-shadow: 0 20px 55px rgba(0,0,0,0.55), inset 0 0 60px rgba(139, 105, 58, 0.14);
-    font-family: "Songti SC", "STSong", "KaiTi", "SimSun", Georgia, serif;
-  }
-  .theme-xianxia .ui-header {
-    background: linear-gradient(90deg, rgba(31, 95, 91, 0.13), rgba(166, 124, 62, 0.08));
-    border-bottom: 1px double rgba(139, 105, 58, 0.45);
-  }
-  .theme-xianxia .ui-title { color: #1d4d4f; letter-spacing: 2.5px; }
-  .theme-xianxia .ui-subtitle { color: #6e5a44 !important; }
-  .theme-xianxia .ui-pill {
-    background: rgba(178, 58, 50, 0.1);
-    border: 1px solid rgba(178, 58, 50, 0.45);
-    color: #9e2a23;
-    border-radius: 3px !important;
-  }
-  .theme-xianxia .ui-panel {
-    background: rgba(252, 248, 239, 0.78);
-    border: 1px solid rgba(139, 105, 58, 0.35);
-    box-shadow: inset 0 0 0 3px rgba(255,255,255,0.45);
-  }
-  .theme-xianxia .stat-label { color: #47392b !important; }
-  .theme-xianxia .stat-val { color: #1d4d4f !important; }
-  .theme-xianxia .bar-track { background: rgba(92, 74, 52, 0.14); border: 1px solid rgba(139,105,58,0.28); }
-  .theme-xianxia .inv-chip {
-    background: rgba(29, 77, 79, 0.09) !important;
-    border: 1px solid rgba(29, 77, 79, 0.28) !important;
-    color: #1f484a !important;
-  }
-  .theme-xianxia .dialogue-card {
-    background: rgba(255, 252, 245, 0.88);
-    border: 1px solid rgba(139, 105, 58, 0.38);
-    border-left: 4px solid #b23a32;
-    color: #2c241b;
-  }
-  .theme-xianxia .speaker-name { color: #9e2a23 !important; }
-  .theme-xianxia .dialogue-meta { color: #7a6650 !important; }
-  .theme-xianxia .choice-btn {
-    background: rgba(255, 252, 245, 0.9);
-    border: 1px solid rgba(29, 77, 79, 0.4);
-    color: #1c3c3e;
-  }
-  .theme-xianxia .choice-btn:hover { background: rgba(29, 77, 79, 0.12); border-color: #9e2a23; }
-
-  /* ---------- THEME 3: VICTORIAN OCCULT ASTROLABE ---------- */
-  .theme-occult {
-    background:
-      radial-gradient(circle at 50% 0%, rgba(212, 175, 55, 0.14), transparent 55%),
-      linear-gradient(180deg, #0d1917 0%, #10151d 100%);
-    color: #f2e8cf;
-    border: 1.5px solid rgba(212, 175, 55, 0.55);
-    box-shadow: 0 22px 60px rgba(0,0,0,0.72), inset 0 0 0 4px rgba(212,175,55,0.08);
-    font-family: Georgia, "Songti SC", serif;
-  }
-  .theme-occult .ui-header {
-    background: linear-gradient(90deg, rgba(212,175,55,0.14), rgba(16,45,40,0.45), rgba(212,175,55,0.12));
-    border-bottom: 1px solid rgba(212,175,55,0.36);
-  }
-  .theme-occult .ui-title { color: #f3d27a; letter-spacing: 1.4px; }
-  .theme-occult .ui-pill { background: rgba(212,175,55,0.14); border: 1px solid rgba(212,175,55,0.48); color: #f7df99; }
-  .theme-occult .ui-panel {
-    background: rgba(15, 27, 26, 0.82);
-    border: 1px solid rgba(212, 175, 55, 0.3);
-  }
-  .theme-occult .bar-track { background: rgba(212,175,55,0.1); border: 1px solid rgba(212,175,55,0.22); }
-  .theme-occult .dialogue-card {
-    background: linear-gradient(180deg, rgba(22,36,34,0.92), rgba(16,24,28,0.94));
-    border: 1px solid rgba(212,175,55,0.34);
-    border-left: 3px solid #d4af37;
-  }
-  .theme-occult .speaker-name { color: #f3d27a !important; }
-  .theme-occult .choice-btn {
-    background: rgba(212, 175, 55, 0.08);
-    border: 1px solid rgba(212, 175, 55, 0.42);
-    color: #f8ecd0;
-  }
-  .theme-occult .choice-btn:hover { background: rgba(212, 175, 55, 0.2); }
-
-  /* ---------- SHARED STRUCTURAL LAYOUT (OVERFLOW-PROOF!) ---------- */
-  .ui-header {
-    padding: 14px 18px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    flex-wrap: wrap;
-  }
-  .ui-header-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .avatar-emblem {
-    width: 46px;
-    height: 46px;
-    border-radius: 10px;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: 1.5px solid rgba(255,255,255,0.28);
-    background: rgba(0,0,0,0.22);
-    overflow: hidden;
-    transition: border-radius 0.25s, box-shadow 0.25s;
-  }
-  .avatar-emblem.round { border-radius: 999px; }
-  .avatar-emblem.glow { box-shadow: 0 0 18px rgba(245, 158, 11, 0.65); border-color: #fbbf24; }
-  .ui-title { font-size: 16px; font-weight: 700; line-height: 1.25; }
-  .ui-subtitle { font-size: 11.5px; opacity: 0.78; margin-top: 2px; }
-  .ui-header-tags { display: flex; gap: 6px; flex-wrap: wrap; }
-  .ui-pill {
-    padding: 3px 9px;
-    border-radius: 999px;
-    font-size: 11px;
-    font-weight: 600;
-    max-width: 190px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Layout Modes: split (2-col) vs theater (stacked) */
-  .ui-body {
-    padding: 16px 18px 18px;
-    display: grid;
-    grid-template-columns: 255px 1fr;
-    gap: 14px;
-    flex: 1;
-    min-width: 0;
-  }
-  .play-root.layout-theater .ui-body,
-  .viewport-shell.mobile .ui-body {
-    grid-template-columns: 1fr;
-  }
-
-  .ui-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-  }
-  .ui-panel {
-    border-radius: 10px;
-    padding: 12px;
-    min-width: 0;
-  }
-  .panel-hdr {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.9px;
-    opacity: 0.75;
-    margin-bottom: 9px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-  }
-
-  /* Overflow-Proof Status Bars */
-  .stat-list { display: flex; flex-direction: column; gap: 9px; }
-  .stat-row { min-width: 0; }
-  .stat-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 8px;
-    font-size: 12px;
-    margin-bottom: 4px;
-  }
-  .stat-label {
-    font-weight: 600;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    min-width: 0;
-  }
-  .stat-val {
-    font-family: "Cascadia Code", Consolas, monospace;
-    font-size: 11.5px;
-    font-weight: 700;
-    flex-shrink: 0;
-  }
-  .bar-track {
-    height: 8px;
-    border-radius: 999px;
-    overflow: hidden;
-    position: relative;
-  }
-  .bar-fill {
-    height: 100%;
-    border-radius: 999px;
-    transition: width 0.35s ease;
-  }
-  .bar-fill.pulse-alert {
-    background: linear-gradient(90deg, #f43f5e, #fb923c, #f43f5e) !important;
-    background-size: 200% 100%;
-    box-shadow: 0 0 12px rgba(244, 63, 94, 0.7);
-  }
-  .stat-bars-compact .stat-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-
-  .inv-grid { display: flex; flex-wrap: wrap; gap: 6px; }
-  .inv-chip {
-    font-size: 11.5px;
-    padding: 4px 8px;
-    border-radius: 6px;
-    background: rgba(255,255,255,0.06);
-    border: 1px solid rgba(255,255,255,0.14);
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  /* Main Dialogue Column */
-  .ui-main {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-  }
-  .dialogue-stream {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    flex: 1;
-  }
-  .dialogue-card {
-    border-radius: 10px;
-    padding: 13px 15px;
-    line-height: 1.7;
-    font-size: 13.5px;
-    transition: font-size 0.2s, border 0.2s;
-  }
-  .dialogue-card.large-font { font-size: 15.5px; line-height: 1.82; }
-  .dialogue-card.gold-rim { border: 1.5px solid #e6b84c !important; box-shadow: 0 0 16px rgba(230,184,76,0.22); }
-  .speaker-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 5px;
-    gap: 8px;
-  }
-  .speaker-name { font-weight: 700; font-size: 12.5px; color: #38bdf8; }
-  .dialogue-meta { font-size: 10.5px; opacity: 0.65; }
-
-  .choices-wrap {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 8px;
-  }
-  .choices-wrap.two-col { grid-template-columns: 1fr 1fr; }
-  .viewport-shell.mobile .choices-wrap.two-col { grid-template-columns: 1fr; }
-  .choice-btn {
-    text-align: left;
-    padding: 10px 12px;
-    border-radius: 9px;
-    font-size: 12.5px;
-    cursor: pointer;
-    transition: all 0.16s ease;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 8px;
-    font-family: inherit;
-  }
-  .choice-tag {
-    font-size: 10px;
-    opacity: 0.78;
-    padding: 2px 6px;
-    border-radius: 4px;
-    background: rgba(255,255,255,0.08);
-    flex-shrink: 0;
-  }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MuseFrame Agent v2 — 酒馆 / 互动叙事高精度多主题美化与局部精修工作台</title>
+  <link rel="stylesheet" href="./themes.css" />
 </head>
 <body>
-
-<header class="studio-topbar">
-  <div class="brand">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-      <rect x="2" y="2" width="20" height="20" rx="6" stroke="#6ee7b7" stroke-width="1.8"/>
-      <path d="M7 15L10.5 9L14 13.5L17 8" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-    </svg>
-    MuseFrame Agent
-    <span class="brand-badge">JSON → 多主题高精度游玩界面 · 局部精修 Demo</span>
-  </div>
-  <div class="toolbar-group">
-    <button class="btn active" id="btnDesktop" onclick="setViewport('desktop')">🖥️ 桌面端</button>
-    <button class="btn" id="btnMobile" onclick="setViewport('mobile')">📱 390×844 手机验收</button>
-    <button class="btn warn" onclick="stressMutateData()">⚡ 状态栏极限数据压测</button>
-    <button class="btn" id="btnUndo" onclick="undoPatch()" disabled>↩️ 撤回局部修改 (<span id="undoCount">0</span>)</button>
-    <button class="btn" onclick="resetPatches()">🔄 重置修改</button>
-  </div>
-</header>
-
-<main class="workspace">
-  <!-- LEFT PANEL: JSON Input + Worldview Analysis + Theme Picker -->
-  <aside class="side-panel">
-    <div class="card-box">
-      <div class="section-title">
-        <span>1. 输入作品 JSON 设定</span>
-        <span style="display:flex;gap:4px;">
-          <button class="chip" onclick="loadPreset('cyber')">霓虹九龙</button>
-          <button class="chip" onclick="loadPreset('xianxia')">青峦问剑</button>
-        </span>
-      </div>
-      <textarea class="json-editor" id="jsonInput"></textarea>
-      <div style="margin-top:7px;display:flex;justify-content:space-between;align-items:center;">
-        <span id="jsonStatus" style="font-size:11px;color:#6ee7b7;">✓ JSON 校验通过</span>
-        <button class="btn primary" onclick="parseAndAnalyze()">解析并重新生成</button>
-      </div>
+  <!-- Studio Top Control Bar -->
+  <header class="studio-bar">
+    <div class="studio-brand">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+        <polygon points="12,2 22,7.5 22,16.5 12,22 2,16.5 2,7.5" stroke="#4aabea" stroke-width="1.8" />
+        <circle cx="12" cy="12" r="3.5" fill="#f6540e" />
+      </svg>
+      MuseFrame Agent v2
+      <span class="studio-pill">融合 ak-ui · SillyTavern MVU · 电影级视觉引擎</span>
     </div>
-
-    <div class="card-box">
-      <div class="section-title"><span>2. Agent 世界观与玩法拆解</span></div>
-      <div id="analysisBox" style="font-size:11.5px;line-height:1.55;color:#cbd5e1;"></div>
+    <div class="bar-actions">
+      <button class="sbtn active" id="btnDesktop" onclick="setViewport('desktop')">🖥️ 桌面端</button>
+      <button class="sbtn" id="btnMobile" onclick="setViewport('mobile')">📱 390×844 手机验收</button>
+      <button class="sbtn warn" id="btnStress" onclick="toggleStress()">⚡ 极限数据防破版压测</button>
+      <button class="sbtn" id="btnUndo" onclick="undoPatch()" disabled>↩️ 撤回 (<span id="undoNum">0</span>)</button>
+      <button class="sbtn" id="btnRedo" onclick="redoPatch()" disabled>↪️ 重做</button>
+      <button class="sbtn" onclick="resetPatches()">🔄 重置局部修改</button>
     </div>
+  </header>
 
-    <div class="card-box">
-      <div class="section-title"><span>3. 选择全新主题方案（结构/质感独立）</span></div>
-      <div class="theme-grid" id="themeGrid">
-        <button class="theme-card active" data-theme="cyber" onclick="selectTheme('cyber')">
-          <strong>⚡ 赛博九龙 · 全息义体终端</strong>
-          <span>切角机甲框、扫描线肌理、霓虹微光状态轨</span>
-        </button>
-        <button class="theme-card" data-theme="xianxia" onclick="selectTheme('xianxia')">
-          <strong>🏔️ 青绿山水 · 宋韵修仙卷轴</strong>
-          <span>宣纸米玉底色、朱砂印章、宋体古籍评注排版</span>
-        </button>
-        <button class="theme-card" data-theme="occult" onclick="selectTheme('occult')">
-          <strong>✨ 维多利亚 · 秘仪星盘密卷</strong>
-          <span>墨绿丝绒底、镀金黄铜线框、星象仪式卡片</span>
-        </button>
-      </div>
-    </div>
-  </aside>
-
-  <!-- CENTER STAGE: Live High-Craft Playable UI -->
-  <section class="stage-wrap">
-    <div class="stage-status-strip">
-      <span>当前画布：<strong id="stageMeta" style="color:#e6ecf5;">桌面端 · 赛博全息终端 · 经典双栏布局</strong></span>
-      <span>未改动模块保持 DOM 零扰动 · 局部 Patch 计数：<strong id="patchCount" style="color:#6ee7b7;">0</strong></span>
-    </div>
-
-    <div class="viewport-shell" id="viewportShell">
-      <div class="mobile-notch">
-        <span>09:41</span>
-        <span style="width:76px;height:14px;background:#000;border-radius:10px;display:inline-block;"></span>
-        <span>5G 100%</span>
+  <main class="studio-main">
+    <!-- LEFT RAIL: JSON Input, Agent Analysis, 3 Distinct AAA Themes -->
+    <aside class="rail">
+      <div class="rail-card">
+        <div class="rail-title">
+          <span>1. 作品 JSON 设定</span>
+          <span style="display:flex;gap:4px;">
+            <button class="pchip" onclick="loadPreset('cyber')">九龙</button>
+            <button class="pchip" onclick="loadPreset('xianxia')">问剑</button>
+            <button class="pchip" onclick="loadPreset('occult')">雾都</button>
+          </span>
+        </div>
+        <textarea class="json-box" id="jsonEditor"></textarea>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px;">
+          <span id="jsonMsg" style="font-size:10.5px;color:#6ee7b7;">✓ MVU stat_data 已就绪</span>
+          <button class="sbtn primary" onclick="applyJsonInput()">解析生成</button>
+        </div>
       </div>
 
-      <div class="play-root theme-cyber" id="playRoot">
-        <!-- Region: header -->
-        <div class="ui-header" id="region-header">
-          <div class="ui-header-left">
-            <div class="avatar-emblem" id="region-avatar"></div>
-            <div style="min-width:0;">
-              <div class="ui-title" id="uiTitle"></div>
-              <div class="ui-subtitle" id="uiSubtitle"></div>
+      <div class="rail-card">
+        <div class="rail-title"><span>2. Agent 世界观与玩法拆解</span></div>
+        <div id="agentAnalysis" style="font-size:11px;line-height:1.55;color:#cbd5e1;"></div>
+      </div>
+
+      <div class="rail-card">
+        <div class="rail-title"><span>3. 全新主题切换（架构与质感独立）</span></div>
+        <div class="theme-list" id="themeList">
+          <button class="theme-opt active" data-t="arknights" onclick="setTheme('arknights')">
+            <div class="theme-swatch" style="background-image:url('./assets/cyber_bg.jpg')"></div>
+            <div>
+              <strong>明日战术 · 霓虹终端</strong>
+              <span>融合 ak-ui 工业切角、扫描线与斜纹警戒栏</span>
+            </div>
+          </button>
+          <button class="theme-opt" data-t="xianxia" onclick="setTheme('xianxia')">
+            <div class="theme-swatch" style="background-image:url('./assets/xianxia_bg.jpg')"></div>
+            <div>
+              <strong>青绿山水 · 宋韵卷轴</strong>
+              <span>千里江山石青金箔、朱砂篆印与折叠玉简</span>
+            </div>
+          </button>
+          <button class="theme-opt" data-t="occult" onclick="setTheme('occult')">
+            <div class="theme-swatch" style="background-image:url('./assets/occult_bg.jpg')"></div>
+            <div>
+              <strong>重返雾都 · 秘仪星盘</strong>
+              <span>复古油画胶片光影、黄铜线框与塔罗密卷</span>
+            </div>
+          </button>
+        </div>
+      </div>
+
+      <div class="rail-card">
+        <div class="rail-title"><span>DOM 区域不变性监控（验证局部修改）</span></div>
+        <div class="inv-table" id="invTable"></div>
+      </div>
+    </aside>
+
+    <!-- CENTER STAGE: Full-Bleed AAA Interactive Play Viewport -->
+    <section class="stage-area">
+      <div class="stage-strip">
+        <span>当前画布：<strong id="stageMeta" style="color:#f1f5f9;"></strong></span>
+        <span>组件级隔离渲染 · 当前版本：<strong id="verBadge" style="color:#6ee7b7;">v0</strong></span>
+      </div>
+
+      <div class="viewport-frame" id="viewportFrame">
+        <div class="iphone-bar">
+          <span>09:41</span>
+          <span style="width:74px;height:14px;background:#000;border-radius:10px;display:inline-block;"></span>
+          <span>5G 100%</span>
+        </div>
+
+        <div class="game-stage theme-arknights" id="gameStage">
+          <div class="cg-backdrop" id="cgBackdrop"></div>
+          <div class="cg-vignette"></div>
+          <canvas class="particle-canvas" id="particleCanvas"></canvas>
+
+          <!-- REGION 1: TOP TELEMETRY / CHAPTER HEADER -->
+          <div class="g-topbar" id="reg-header"></div>
+
+          <!-- REGION 2: LAYOUT CONTAINER -->
+          <div class="g-middle" id="reg-layout">
+            <!-- HUD COLUMN (Portrait + Collapsible MVU Drawer) -->
+            <div class="hud-col">
+              <!-- REGION 3: CHARACTER PORTRAIT CARD -->
+              <div class="portrait-card" id="reg-portrait"></div>
+
+              <!-- REGION 4: SILLYTAVERN COLLAPSIBLE MVU STATUS + RADAR + INVENTORY -->
+              <details class="mvu-drawer" id="reg-mvu" open></details>
+            </div>
+
+            <!-- STORY COLUMN (Dialogue + Choices) -->
+            <div class="story-col">
+              <!-- REGION 5: NARRATIVE DIALOGUE STREAM -->
+              <div class="dialogue-stack" id="reg-dialogue"></div>
+
+              <!-- REGION 6: INTERACTIVE CHOICE RIBBONS -->
+              <div class="choices-panel" id="reg-choices"></div>
             </div>
           </div>
-          <div class="ui-header-tags" id="region-weather"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT RAIL: Multi-Turn Surgical Local Patch Agent + RFC 6902 Diff Stack -->
+    <aside class="rail right">
+      <div class="rail-card">
+        <div class="rail-title"><span>4. 布局调整（3 种游玩架构）</span></div>
+        <div class="chips" id="layoutChips">
+          <button class="pchip on" data-lay="tactical" onclick="applyPatch('layout', 'tactical', '切换为战术双栏仪表布局')">双栏战术仪表</button>
+          <button class="pchip" data-lay="cinema" onclick="applyPatch('layout', 'cinema', '切换为全幅剧场沉浸布局')">沉浸电影剧场</button>
+          <button class="pchip" data-lay="tavern" onclick="applyPatch('layout', 'tavern', '切换为酒馆楼层对话流布局')">酒馆楼层流</button>
+        </div>
+      </div>
+
+      <div class="rail-card">
+        <div class="rail-title"><span>5. 多轮精准局部修改（仅刷新命中节点）</span></div>
+        <div class="chips" id="patchChips">
+          <button class="pchip" data-key="portraitRound" onclick="togglePatch('portraitRound', '将立绘框改为圆形徽章')">① 立绘改圆形</button>
+          <button class="pchip" data-key="portraitGlow" onclick="togglePatch('portraitGlow', '给立绘框增加暖金辉光')">② 立绘加辉光</button>
+          <button class="pchip" data-key="hideHeaderTags" onclick="togglePatch('hideHeaderTags', '隐藏顶部环境与警戒角标')">③ 隐藏顶部角标</button>
+          <button class="pchip" data-key="statPulse" onclick="togglePatch('statPulse', '首条危险状态栏启用脉冲警示')">④ 状态脉冲警示</button>
+          <button class="pchip" data-key="statCompact" onclick="togglePatch('statCompact', '状态栏切换双列紧凑网格')">⑤ 状态双列网格</button>
+          <button class="pchip" data-key="showRadar" onclick="togglePatch('showRadar', '显示/隐藏五维属性雷达图')">⑥ 显隐属性雷达</button>
+          <button class="pchip" data-key="dialogueLarge" onclick="togglePatch('dialogueLarge', '增大剧情对白阅读字号')">⑦ 增大对白字号</button>
+          <button class="pchip" data-key="dialogueGold" onclick="togglePatch('dialogueGold', '给对白卡片增加鎏金细边')">⑧ 对白卡鎏金边</button>
+          <button class="pchip" data-key="choicesTwoCol" onclick="togglePatch('choicesTwoCol', '交互选项改为双列战术卡片')">⑨ 选项改双列</button>
+          <button class="pchip" data-key="particlesOn" onclick="togglePatch('particlesOn', '开启/关闭场景动态氛围粒子')">⑩ 氛围粒子开关</button>
         </div>
 
-        <!-- Region: body -->
-        <div class="ui-body" id="region-layout">
-          <!-- Sidebar -->
-          <div class="ui-sidebar">
-            <div class="ui-panel" id="region-status">
-              <div class="panel-hdr">
-                <span id="statusPanelTitle">角色核心状态</span>
-                <span id="turnBadge">第 14 幕</span>
-              </div>
-              <div class="stat-list" id="statList"></div>
-            </div>
+        <div class="nl-row">
+          <input class="nl-input" id="nlInput" placeholder="输入自然语言精修（如：隐藏角标 / 撤回）" onkeydown="if(event.key==='Enter') runNL()" />
+          <button class="sbtn primary" onclick="runNL()">执行</button>
+        </div>
+      </div>
 
-            <div class="ui-panel" id="region-inventory">
-              <div class="panel-hdr">
-                <span id="invPanelTitle">随身物品 / 线索</span>
-                <span id="invCountBadge"></span>
-              </div>
-              <div class="inv-grid" id="invGrid"></div>
-            </div>
+      <div class="rail-card" style="flex:1;display:flex;flex-direction:column;min-height:170px;">
+        <div class="rail-title">
+          <span>6. RFC 6902 局部 Patch 与撤回栈</span>
+          <span id="stackLabel" style="color:#38bdf8;">0 步</span>
+        </div>
+        <div class="diff-feed" id="diffFeed">
+          <div style="font-size:10.5px;color:var(--st-muted);line-height:1.5;">
+            点击任意局部修改，左侧「DOM 区域不变性监控」将仅递增目标组件的渲染计数，直观证明其余 5 个区域零重绘、零破版。
           </div>
-
-          <!-- Main Dialogue + Choices -->
-          <div class="ui-main">
-            <div class="dialogue-stream" id="region-dialogue"></div>
-            <div class="ui-panel" id="region-choices-box">
-              <div class="panel-hdr">
-                <span>交互抉择</span>
-                <span style="font-size:10px;opacity:0.7;">点击选项可实时推进数值与对话</span>
-              </div>
-              <div class="choices-wrap" id="choicesWrap"></div>
-            </div>
-          </div>
         </div>
       </div>
-    </div>
-  </section>
+    </aside>
+  </main>
 
-  <!-- RIGHT PANEL: Multi-turn Surgical Patch Agent + Undo History -->
-  <aside class="side-panel right">
-    <div class="card-box">
-      <div class="section-title"><span>4. 多轮局部修改（只改指定节点）</span></div>
-      <div style="font-size:11px;color:var(--studio-muted);margin-bottom:8px;line-height:1.45;">
-        支持 2 种布局调整 + 8 项独立局部精修；每次修改仅作用于目标组件，其余模块严格保持不变，且全程可撤回。
-      </div>
-      <div class="section-title" style="margin-top:4px;"><span>布局调整（2 项）</span></div>
-      <div class="chip-list" style="margin-bottom:9px;">
-        <button class="chip" onclick="applyPatch('layout_theater', '切换为单栏剧场布局')">布局：剧场单栏</button>
-        <button class="chip" onclick="applyPatch('layout_split', '切换为经典双栏布局')">布局：双栏仪表</button>
-      </div>
-
-      <div class="section-title"><span>局部精修（8 项独立原子 Patch）</span></div>
-      <div class="chip-list" id="patchChips">
-        <button class="chip" data-p="avatar_round" onclick="applyPatch('avatar_round', '将主角徽标改为圆形')">① 徽标改圆形</button>
-        <button class="chip" data-p="avatar_glow" onclick="applyPatch('avatar_glow', '给主角徽标增加暖金辉光')">② 徽标加辉光</button>
-        <button class="chip" data-p="hide_weather" onclick="applyPatch('hide_weather', '隐藏顶部环境与时间角标')">③ 隐藏顶部角标</button>
-        <button class="chip" data-p="stat_pulse" onclick="applyPatch('stat_pulse', '将首条危险状态栏改为脉冲警示色')">④ 状态栏脉冲警示</button>
-        <button class="chip" data-p="stat_compact" onclick="applyPatch('stat_compact', '状态栏改为双列紧凑网格')">⑤ 状态栏双列网格</button>
-        <button class="chip" data-p="dialogue_large" onclick="applyPatch('dialogue_large', '增大对话正文字号便于阅读')">⑥ 增大对话字号</button>
-        <button class="chip" data-p="dialogue_gold" onclick="applyPatch('dialogue_gold', '给对话卡片增加鎏金描边')">⑦ 对话卡鎏金边</button>
-        <button class="chip" data-p="choices_two_col" onclick="applyPatch('choices_two_col', '交互选项改为双列卡片排布')">⑧ 选项改双列</button>
-      </div>
-
-      <div class="chat-input-row">
-        <input class="chat-input" id="nlInput" placeholder="输入自然语言修改（如：字号变大 / 撤回）" onkeydown="if(event.key==='Enter') runNaturalPatch()" />
-        <button class="btn primary" onclick="runNaturalPatch()">执行</button>
-      </div>
-    </div>
-
-    <div class="card-box" style="flex:1;display:flex;flex-direction:column;">
-      <div class="section-title">
-        <span>5. 原子 Patch Diff 与撤回栈</span>
-        <span id="stackBadge" style="color:#38bdf8;">v0</span>
-      </div>
-      <div class="patch-log" id="patchLog">
-        <div style="font-size:11px;color:var(--studio-muted);">等待多轮局部修改指令… 点击上方按钮或在输入框输入指令，即可实时观测单节点更新与未变动节点锁定状态。</div>
-      </div>
-    </div>
-  </aside>
-</main>
-
-<script>
-const PRESETS = {
-  cyber: {
-    title: "霓虹九龙：雨夜义体档案",
-    subtitle: "赛博朋克悬疑推理 · 义体过载与理智博弈",
-    genre: "赛博悬疑 / 状态驱动文字 RPG",
-    protagonist: "林烬 · 义体法医",
-    location: "九龙城寨 B4 层 · 潮湿诊所",
-    weather: "酸雨 · 23:42",
-    threat: "警备等级：橙色",
-    stats: [
-      { id: "hp", label: "生命体征", value: 78, max: 100, color: "#10b981" },
-      { id: "sanity", label: "神经理智", value: 42, max: 100, color: "#f43f5e" },
-      { id: "sync", label: "义体负载", value: 64, max: 100, color: "#38bdf8" },
-      { id: "trust", label: "黑市信任度", value: 85, max: 100, color: "#a855f7" }
-    ],
-    inventory: ["加密神经芯片 #09", "电磁干扰器", "旧式左轮 (4发)", "义体冷却剂 ×2", "九龙通行黑卡"],
-    dialogues: [
-      {
-        speaker: "霓虹全息投影 · 沈岚",
-        meta: "频道加密 256-bit · 信号微弱",
-        text: "「别碰那颗还在跳动的记忆核，林烬。城防局的无人机三分钟前已经封锁了 B4 层电梯井——如果你现在强行解码，你的神经理智会立刻跌穿警戒线。」"
-      },
-      {
-        speaker: "系统态势感知",
-        meta: "环境扫描 · 威胁逼近",
-        text: "诊所卷帘门外传来液压足落地的沉重声响。桌上的加密神经芯片正渗出幽蓝色电弧，留给你的窗口期不足九十秒。"
-      }
-    ],
-    choices: [
-      { text: "强行接入脑机接口读取核心记忆", tag: "理智 -14 / 关键线索", effect: { sanity: -14, sync: +12 }, reply: "电流穿透视神经，你在一片雪花噪点中看到了幕后财团的真实代号『白昼协议』！" },
-      { text: "投掷电磁干扰器并从通风管撤离", tag: "安全脱身 / 消耗道具", effect: { hp: +5, sync: -8 }, reply: "蓝白电弧瞬间瘫痪了门外的巡逻机，你顺着锈蚀的竖井滑入九龙地下暗河。" },
-      { text: "先注射义体冷却剂稳住神经同步", tag: "恢复状态 / 拖延", effect: { sanity: +12, sync: -15 }, reply: "冰凉的抑制液顺着颈动脉流遍全身，视野重新锐利起来。" }
-    ]
-  },
-  xianxia: {
-    title: "青峦问剑：云海问道录",
-    subtitle: "东方古典修仙 · 道心推演与天地机缘",
-    genre: "古风修仙 / 灵脉养成互动叙事",
-    protagonist: "顾青崖 · 剑阁外门",
-    location: "青峦剑冢 · 听松古亭",
-    weather: "亥时初 · 山雾起",
-    threat: "灵气潮汐：乙上",
-    stats: [
-      { id: "qi", label: "丹田真元", value: 84, max: 100, color: "#0f766e" },
-      { id: "mind", label: "道心澄明", value: 66, max: 100, color: "#b45309" },
-      { id: "sword", label: "剑意共鸣", value: 52, max: 100, color: "#9e2a23" },
-      { id: "karma", label: "宗门声望", value: 71, max: 100, color: "#4338ca" }
-    ],
-    inventory: ["青霜断剑", "寒玉清心佩", "太清吐纳残卷", "百年石钟乳 ×1"],
-    dialogues: [
-      {
-        speaker: "守剑长老 · 陆沉舟",
-        meta: "元婴后期 · 剑气内敛",
-        text: "「三百年未鸣的青霜剑竟在你袖中震颤，这既是机缘，也是劫数。今夜云海灵潮倒灌，你若敢借此叩开筑基关隘，成则一步登天，败则经脉尽碎。」"
-      },
-      {
-        speaker: "天地异象",
-        meta: "青峦山巅 · 灵脉异动",
-        text: "松涛骤止，半空悬起一道淡青色剑气长虹。腰间断剑发出清越龙吟，似乎正等待你的决断。"
-      }
-    ],
-    choices: [
-      { text: "拔出青霜断剑，引灵潮入体破境", tag: "剑意 +18 / 高风险", effect: { sword: +18, qi: -15 }, reply: "万道青光汇聚剑锋，你强行稳住经脉，剑意竟一举踏入『剑心通明』之境！" },
-      { text: "取出寒玉清心佩，稳守道心观潮", tag: "道心 +14 / 稳健", effect: { mind: +14, qi: +8 }, reply: "寒玉微凉，灵潮如春雨润物般汇入丹田，根基愈发沉稳。" },
-      { text: "向陆长老执弟子礼请教剑冢旧事", tag: "声望 +10 / 剧情分支", effect: { karma: +10, mind: +5 }, reply: "陆长老眸光微动，拂袖点出一道灵光，为你展开三百年前剑阁秘史。" }
-    ]
-  }
-};
-
-let currentData = JSON.parse(JSON.stringify(PRESETS.cyber));
-let currentTheme = 'cyber';
-let currentViewport = 'desktop';
-let patchState = {
-  layout: 'split',
-  avatar_round: false,
-  avatar_glow: false,
-  hide_weather: false,
-  stat_pulse: false,
-  stat_compact: false,
-  dialogue_large: false,
-  dialogue_gold: false,
-  choices_two_col: false
-};
-let historyStack = [];
-let turnNum = 14;
-
-function clone(x) { return JSON.parse(JSON.stringify(x)); }
-
-function avatarSvg(theme) {
-  if (theme === 'xianxia') {
-    return `<svg width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#1d4d4f" stroke-width="1.5"/><path d="M8 24 Q15 11 20 18 T29 14" fill="none" stroke="#1d4d4f" stroke-width="2"/><circle cx="24" cy="11" r="3" fill="#b23a32"/></svg>`;
-  }
-  if (theme === 'occult') {
-    return `<svg width="36" height="36" viewBox="0 0 36 36"><polygon points="18,4 22,14 32,18 22,22 18,32 14,22 4,18 14,14" fill="none" stroke="#f3d27a" stroke-width="1.4"/><circle cx="18" cy="18" r="4" fill="#d4af37"/></svg>`;
-  }
-  return `<svg width="36" height="36" viewBox="0 0 36 36"><polygon points="18,3 31,10.5 31,25.5 18,33 5,25.5 5,10.5" fill="none" stroke="#2dd4bf" stroke-width="1.6"/><circle cx="18" cy="18" r="5" fill="none" stroke="#38bdf8" stroke-width="1.8"/><circle cx="18" cy="18" r="2" fill="#f43f5e"/></svg>`;
-}
-
-function renderAnalysis() {
-  const d = currentData;
-  const themeNames = { cyber: '赛博全息终端', xianxia: '青绿山水卷轴', occult: '维多利亚星盘' };
-  document.getElementById('analysisBox').innerHTML = `
-    <div><strong>识别题材：</strong>${d.genre || '互动文字 RPG'}</div>
-    <div><strong>核心循环：</strong>${d.stats.length} 维数值约束 + 道具/线索栏 + 分支对话抉择</div>
-    <div><strong>结构策略：</strong>独立组件 DOM 隔离（header / status / inventory / dialogue / choices），局部精修零连带破版</div>
-    <div><strong>推荐视觉：</strong>当前渲染 <span style="color:#6ee7b7">${themeNames[currentTheme]}</span></div>
-  `;
-}
-
-function renderAll(flashRegionId = null) {
-  const root = document.getElementById('playRoot');
-  root.className = `play-root theme-${currentTheme} ${patchState.layout === 'theater' ? 'layout-theater' : ''}`;
-
-  // Header & Avatar
-  const av = document.getElementById('region-avatar');
-  av.innerHTML = avatarSvg(currentTheme);
-  av.className = `avatar-emblem ${patchState.avatar_round ? 'round' : ''} ${patchState.avatar_glow ? 'glow' : ''}`;
-  document.getElementById('uiTitle').textContent = currentData.title;
-  document.getElementById('uiSubtitle').textContent = `${currentData.protagonist} · ${currentData.location}`;
-
-  // Weather/Threat pills
-  const weatherEl = document.getElementById('region-weather');
-  weatherEl.style.display = patchState.hide_weather ? 'none' : 'flex';
-  weatherEl.innerHTML = `
-    <span class="ui-pill">${currentData.weather}</span>
-    <span class="ui-pill">${currentData.threat}</span>
-  `;
-
-  // Status Bars (overflow-proof!)
-  const statusBox = document.getElementById('region-status');
-  statusBox.className = `ui-panel ${patchState.stat_compact ? 'stat-bars-compact' : ''}`;
-  document.getElementById('turnBadge').textContent = `第 ${turnNum} 幕`;
-  const statList = document.getElementById('statList');
-  statList.innerHTML = currentData.stats.map((st, idx) => {
-    const pct = Math.max(0, Math.min(100, (st.value / Math.max(1, st.max)) * 100));
-    const isPulse = patchState.stat_pulse && idx === 0;
-    return `
-      <div class="stat-row">
-        <div class="stat-top">
-          <span class="stat-label" title="${st.label}">${st.label}</span>
-          <span class="stat-val">${st.value} / ${st.max}</span>
-        </div>
-        <div class="bar-track">
-          <div class="bar-fill ${isPulse ? 'pulse-alert' : ''}" style="width:${pct}%;background:${st.color};"></div>
-        </div>
-      </div>
-    `;
-  }).join('');
-
-  // Inventory
-  document.getElementById('invCountBadge').textContent = `${currentData.inventory.length} 项`;
-  document.getElementById('invGrid').innerHTML = currentData.inventory
-    .map(item => `<span class="inv-chip" title="${item}">${item}</span>`).join('');
-
-  // Dialogues
-  const dEl = document.getElementById('region-dialogue');
-  dEl.innerHTML = currentData.dialogues.map(msg => `
-    <div class="dialogue-card ${patchState.dialogue_large ? 'large-font' : ''} ${patchState.dialogue_gold ? 'gold-rim' : ''}">
-      <div class="speaker-row">
-        <span class="speaker-name">${msg.speaker}</span>
-        <span class="dialogue-meta">${msg.meta}</span>
-      </div>
-      <div>${msg.text}</div>
-    </div>
-  `).join('');
-
-  // Choices
-  const cWrap = document.getElementById('choicesWrap');
-  cWrap.className = `choices-wrap ${patchState.choices_two_col ? 'two-col' : ''}`;
-  cWrap.innerHTML = currentData.choices.map((ch, i) => `
-    <button class="choice-btn" onclick="triggerChoice(${i})">
-      <span>${ch.text}</span>
-      <span class="choice-tag">${ch.tag}</span>
-    </button>
-  `).join('');
-
-  // Studio meta
-  const themeNames = { cyber: '赛博全息终端', xianxia: '青绿山水卷轴', occult: '维多利亚星盘' };
-  const vpName = currentViewport === 'mobile' ? '390×844 手机端' : '桌面端';
-  const layName = patchState.layout === 'theater' ? '剧场单栏布局' : '经典双栏布局';
-  document.getElementById('stageMeta').textContent = `${vpName} · ${themeNames[currentTheme]} · ${layName}`;
-  document.getElementById('patchCount').textContent = historyStack.length;
-  document.getElementById('undoCount').textContent = historyStack.length;
-  document.getElementById('btnUndo').disabled = historyStack.length === 0;
-  document.getElementById('stackBadge').textContent = `v${historyStack.length}`;
-
-  // Mark active chips
-  document.querySelectorAll('#patchChips .chip').forEach(el => {
-    const key = el.getAttribute('data-p');
-    el.classList.toggle('done', !!patchState[key]);
-  });
-
-  renderAnalysis();
-
-  if (flashRegionId) {
-    const node = document.getElementById(flashRegionId);
-    if (node) {
-      node.classList.remove('just-patched');
-      void node.offsetWidth;
-      node.classList.add('just-patched');
-    }
-  }
-}
-
-function loadPreset(name) {
-  currentData = clone(PRESETS[name]);
-  document.getElementById('jsonInput').value = JSON.stringify(currentData, null, 2);
-  document.getElementById('jsonStatus').textContent = `✓ 已载入预设：${currentData.title}`;
-  document.getElementById('jsonStatus').style.color = '#6ee7b7';
-  selectTheme(name === 'xianxia' ? 'xianxia' : 'cyber');
-}
-
-function parseAndAnalyze() {
-  try {
-    const parsed = JSON.parse(document.getElementById('jsonInput').value);
-    if (!parsed.title || !Array.isArray(parsed.stats)) throw new Error('缺少 title 或 stats 数组');
-    currentData = parsed;
-    document.getElementById('jsonStatus').textContent = '✓ 解析成功，已按新世界观生成界面';
-    document.getElementById('jsonStatus').style.color = '#6ee7b7';
-    renderAll('region-header');
-  } catch (e) {
-    document.getElementById('jsonStatus').textContent = '✗ JSON 格式错误：' + e.message;
-    document.getElementById('jsonStatus').style.color = '#fb7185';
-  }
-}
-
-function selectTheme(t) {
-  currentTheme = t;
-  document.querySelectorAll('.theme-card').forEach(el => el.classList.toggle('active', el.getAttribute('data-theme') === t));
-  renderAll();
-}
-
-function setViewport(mode) {
-  currentViewport = mode;
-  document.getElementById('viewportShell').classList.toggle('mobile', mode === 'mobile');
-  document.getElementById('btnDesktop').classList.toggle('active', mode === 'desktop');
-  document.getElementById('btnMobile').classList.toggle('active', mode === 'mobile');
-  renderAll();
-}
-
-const REGION_MAP = {
-  layout_theater: 'region-layout',
-  layout_split: 'region-layout',
-  avatar_round: 'region-avatar',
-  avatar_glow: 'region-avatar',
-  hide_weather: 'region-header',
-  stat_pulse: 'region-status',
-  stat_compact: 'region-status',
-  dialogue_large: 'region-dialogue',
-  dialogue_gold: 'region-dialogue',
-  choices_two_col: 'region-choices-box'
-};
-
-function applyPatch(op, desc) {
-  const prev = clone(patchState);
-  if (op === 'layout_theater') patchState.layout = 'theater';
-  else if (op === 'layout_split') patchState.layout = 'split';
-  else patchState[op] = !patchState[op];
-
-  const targetRegion = REGION_MAP[op] || 'playRoot';
-  historyStack.push({ op, desc, prev, targetRegion, ts: new Date().toTimeString().slice(0, 8) });
-  renderAll(targetRegion);
-  renderPatchLog();
-}
-
-function undoPatch() {
-  if (historyStack.length === 0) return;
-  const last = historyStack.pop();
-  patchState = last.prev;
-  renderAll(last.targetRegion);
-  renderPatchLog(`已撤回：${last.desc}`);
-}
-
-function resetPatches() {
-  historyStack = [];
-  patchState = {
-    layout: 'split', avatar_round: false, avatar_glow: false, hide_weather: false,
-    stat_pulse: false, stat_compact: false, dialogue_large: false, dialogue_gold: false, choices_two_col: false
-  };
-  renderAll();
-  renderPatchLog('已重置全部局部修改');
-}
-
-function renderPatchLog(banner = null) {
-  const box = document.getElementById('patchLog');
-  if (historyStack.length === 0 && !banner) {
-    box.innerHTML = `<div style="font-size:11px;color:var(--studio-muted);">等待多轮局部修改指令…</div>`;
-    return;
-  }
-  const items = historyStack.slice().reverse().map((h, idx) => `
-    <div class="patch-item">
-      <div><strong>#${historyStack.length - idx}</strong> ${h.desc}</div>
-      <div><code>patch.target = "${h.targetRegion}"</code></div>
-      <div class="patch-meta">${h.ts} · 其余 4 个模块零变更（DOM 锁定）</div>
-    </div>
-  `).join('');
-  box.innerHTML = (banner ? `<div class="patch-item" style="border-left-color:#fbbf24;color:#fde68a;">${banner}</div>` : '') + items;
-}
-
-function runNaturalPatch() {
-  const inp = document.getElementById('nlInput');
-  const q = inp.value.trim();
-  if (!q) return;
-  inp.value = '';
-  if (/撤回|撤销|undo/i.test(q)) return undoPatch();
-  if (/剧场|单栏/.test(q)) return applyPatch('layout_theater', `自然语言指令：「${q}」`);
-  if (/双栏|分栏/.test(q)) return applyPatch('layout_split', `自然语言指令：「${q}」`);
-  if (/圆|头像/.test(q)) return applyPatch('avatar_round', `自然语言指令：「${q}」`);
-  if (/辉光|发光/.test(q)) return applyPatch('avatar_glow', `自然语言指令：「${q}」`);
-  if (/隐藏|角标|天气/.test(q)) return applyPatch('hide_weather', `自然语言指令：「${q}」`);
-  if (/脉冲|红|警示/.test(q)) return applyPatch('stat_pulse', `自然语言指令：「${q}」`);
-  if (/紧凑|网格/.test(q)) return applyPatch('stat_compact', `自然语言指令：「${q}」`);
-  if (/字号|放大|大字/.test(q)) return applyPatch('dialogue_large', `自然语言指令：「${q}」`);
-  if (/鎏金|金边|边框/.test(q)) return applyPatch('dialogue_gold', `自然语言指令：「${q}」`);
-  if (/两列|双列|选项/.test(q)) return applyPatch('choices_two_col', `自然语言指令：「${q}」`);
-  applyPatch('dialogue_gold', `语义匹配精修：「${q}」`);
-}
-
-let stressOn = false;
-function stressMutateData() {
-  stressOn = !stressOn;
-  if (stressOn) {
-    currentData.stats[0].label = "极长属性名称防溢出校验·神经链路稳定性";
-    currentData.stats[0].value = 99999; currentData.stats[0].max = 99999;
-    currentData.stats[1].value = 3; currentData.stats[1].max = 100;
-    currentData.inventory.push("超长物品名测试：第三纪元高维观测者遗留密钥组件-Mk.IX");
-    currentData.weather = "极限数据压测模式 · 零破版校验中";
-  } else {
-    currentData = clone(currentTheme === 'xianxia' ? PRESETS.xianxia : PRESETS.cyber);
-  }
-  document.getElementById('jsonInput').value = JSON.stringify(currentData, null, 2);
-  renderAll('region-status');
-}
-
-function triggerChoice(idx) {
-  const ch = currentData.choices[idx];
-  if (!ch) return;
-  turnNum++;
-  if (ch.effect) {
-    for (const [k, delta] of Object.entries(ch.effect)) {
-      const st = currentData.stats.find(s => s.id === k);
-      if (st) st.value = Math.max(0, Math.min(st.max, st.value + delta));
-    }
-  }
-  currentData.dialogues = [
-    currentData.dialogues[currentData.dialogues.length - 1],
-    { speaker: "行动反馈 · 实时状态推演", meta: `第 ${turnNum} 幕 · 数值已更新`, text: ch.reply }
-  ];
-  renderAll('region-dialogue');
-}
-
-// Init (also supports URL params ?preset=cyber|xianxia&theme=cyber|xianxia|occult&patches=...&stress=1&mobile=1)
-const params = new URLSearchParams(location.search);
-loadPreset(params.get('preset') === 'xianxia' ? 'xianxia' : 'cyber');
-if (params.get('theme')) selectTheme(params.get('theme'));
-if (params.get('patches')) {
-  for (const p of params.get('patches').split(',')) {
-    if (p) applyPatch(p.trim(), `局部精修：${p.trim()}`);
-  }
-}
-if (params.get('stress') === '1') stressMutateData();
-if (params.get('mobile') === '1') setViewport('mobile');
-</script>
+  <script src="./app.js"></script>
 </body>
 </html>
